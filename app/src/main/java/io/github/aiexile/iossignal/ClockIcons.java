@@ -367,7 +367,7 @@ final class ClockIcons {
             for(int i=0;i<row.getChildCount();i++){
                 View v=row.getChildAt(i);
                 if(!slot.getDeclaringClass().isInstance(v)||!"location".equals(slot.invoke(v)))continue;
-                Set<String> excluded=ignoredSlots(row);
+                Collection<String> excluded=ignoredSlots(row);
                 return "模型="+visible.invoke(v)+" 状态="+(visibleState==null?"?":visibleState.invoke(v))+
                     " 忽略="+(excluded!=null&&excluded.contains("location"))+" "+geometry(v);
             }
@@ -420,7 +420,7 @@ final class ClockIcons {
         for(Method method:new Method[]{measure,layout,update})module.hook(method).intercept(chain->{
             if(BADGE.paused())return chain.proceed();
             ViewGroup row=(ViewGroup)chain.getThisObject();
-            Set<String> exclusions=null;
+            Collection<String> exclusions=null;
             String key=null;
             int added=0;
             try{
@@ -510,8 +510,10 @@ final class ClockIcons {
         row.post(row::requestLayout);
     }
     @SuppressWarnings("unchecked")
-    private Set<String> ignoredSlots(ViewGroup row)throws IllegalAccessException{
-        return (Set<String>)ignored.get(row);
+    private Collection<String> ignoredSlots(ViewGroup row)throws IllegalAccessException{
+        // Ace 5 (PKG110 16.0.10.500) declares ArrayList, newer ROMs use Set.
+        Object value=ignored.get(row);
+        return value instanceof Collection<?> slots?(Collection<String>)slots:null;
     }
     // Clone only the small glyph, never the notification, title or icon view.
     private static Bitmap thumbnail(ImageView icon){

@@ -18,7 +18,10 @@ final class SimStack {
     private final Supplier<ApplicationInfo> module;
     private Resources resources;
     private Method subscription;
-    private final WeakHashMap<ImageView,Integer> levels=new WeakHashMap<>();
+    // An ImageView can be reused for a different resource without IconViewBinder.
+    // Track only known drawables; an unknown replacement must restore both slots.
+    private final WeakHashMap<Drawable,Integer> levels=new WeakHashMap<>();
+    volatile String lastAttempt="未进入双卡合并";
     private volatile int dataSim=-1;
 
     SimStack(PlainMobile plain,Supplier<ApplicationInfo> module){
@@ -40,8 +43,14 @@ final class SimStack {
         dataSim=id;
         return true;
     }
+    synchronized void remember(Drawable drawable,int level){
+        if(drawable!=null&&level!=-1)levels.put(drawable,level);
+    }
+    private synchronized int level(Drawable drawable){
+        return levels.getOrDefault(drawable,-1);
+    }
     void bound(ImageView image,int level){
-        levels.put(image,level);
+        remember(image.getDrawable(),level);
         image.invalidate();
     }
     private Drawable load(View host,int id)throws Exception{
@@ -61,13 +70,21 @@ final class SimStack {
         return right.hasNetwork()&&!left.hasNetwork();
     }
     private static boolean ready(PlainMobile.Row row){
-        return row!=null&&row.group.getVisibility()==View.VISIBLE&&row.signal.getVisibility()==View.VISIBLE
+        return row!=null&&row.group.isAttachedToWindow()&&row.signal.getVisibility()==View.VISIBLE
             &&row.signal.getDrawable()!=null&&row.signal.getWidth()>0;
     }
     final class Pair {
         private PlainMobile.Row primary,secondary;
         private Drawable original,combined;
         private int top,bottom;
+        boolean pairedSlot(View child){
+            return primary!=null&&(child==primary.host||child==secondary.host)
+                &&child.getVisibility()==View.VISIBLE&&child.getWidth()>0;
+        }
+        private int current(PlainMobile.Row row){
+            Drawable drawable=row.signal.getDrawable();
+            return level(row==primary&&drawable==combined?original:drawable);
+        }
         void clear(){
             if(primary==null)return;
             if(primary.signal.getDrawable()==combined)primary.signal.setImageDrawable(original);
@@ -78,13 +95,17 @@ final class SimStack {
         ViewGroup apply(ViewGroup left,ViewGroup right)throws Exception{
             PlainMobile.Row a=plain.attach(left),b=plain.attach(right);
             if(Protection.Feature.PLAIN.paused()||!ready(a)||!ready(b)){
+                lastAttempt="单排保护或控件未就绪";
                 clear();return null;
             }
             boolean reverse=dataOnRight(a,b);
             PlainMobile.Row first=reverse?b:a,second=reverse?a:b;
-            int upper=levels.getOrDefault(first.signal,-1),lower=levels.getOrDefault(second.signal,-1);
+            int upper=current(first),lower=current(second);
             // An unknown resource may be a carrier-specific icon. Never hide it.
-            if(upper==-1||lower==-1){clear();return null;}
+            if(upper==-1||lower==-1){
+                lastAttempt=upper==-1?(lower==-1?"两卡图标未知":"上排图标未知"):"下排图标未知";
+                clear();return null;
+            }
             if(first!=primary||second!=secondary)clear();
             ImageView image=first.signal;
             if(primary==null||image.getDrawable()!=combined||upper!=top||lower!=bottom){
@@ -99,6 +120,7 @@ final class SimStack {
             }
             // ImageView reapplies its own tint and color filter to the layer.
             secondary.secondary(true);
+            lastAttempt="已合并";
             return primary.host;
         }
     }

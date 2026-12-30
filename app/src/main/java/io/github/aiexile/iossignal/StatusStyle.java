@@ -26,7 +26,8 @@ final class StatusStyle {
         Entry(int local,String name){this(local,name,new AtomicInteger());}
     }
 
-    StatusStyle(XposedInterface module){this.module=module;}
+    private final SimStack sims;
+    StatusStyle(XposedInterface module,SimStack sims){this.module=module;this.sims=sims;}
 
     void start()throws Exception{
         // PackageReady normally precedes Application.attach. Install before UI inflation.
@@ -164,6 +165,10 @@ final class StatusStyle {
             default -> null;
         };
         if(value!=null){
+            if(imageTypes&&value instanceof android.graphics.drawable.Drawable drawable){
+                String name=e.name();
+                sims.remember(drawable,Protocol.signalLevel(name.substring(name.lastIndexOf('/')+1)));
+            }
             e.replacements().incrementAndGet();
             if(hits.incrementAndGet()==1)ModuleLog.event("资源替换","首次命中 "+method);
         }

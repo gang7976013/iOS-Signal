@@ -206,6 +206,10 @@ final class PlainMobile {
                 String reason=secondary?"堆叠副卡":disabled;
                 if(reason==null&&!canReserve())reason="布局或接口不匹配";
                 String next=reason==null?network():"";
+                // ColorOS 16 hides the group during cloud avoidance. Losing the label
+                // makes the overlap check release compact mode on the very next frame.
+                // Retain the measurement only; compact rows never draw the old label.
+                if(reason==null&&compact&&next.isEmpty())next=label;
                 int tint=next.isEmpty()?0:tint();
                 int width=next.isEmpty()||compact?0:tuning.labelWidth(next,density());
                 reserve(width);
@@ -256,7 +260,9 @@ final class PlainMobile {
         boolean active=false;
         for(WeakReference<Row> ref:rows.values()){
             Row row=ref.get();
-            if(row==null||!row.group.isShown()||row.group.getWidth()==0||row.group.getAlpha()==0)continue;
+            // Cloud transitions and stacked SIMs can temporarily hide every group.
+            // Probe attached controls, not the visibility of one animation frame.
+            if(row==null||!row.group.isAttachedToWindow()||row.group.getParent()!=row.host)continue;
             active=true;
             if(row.hasType()&&row.hasRoaming())supported|=Match.TEXT;
             if(row.canReserve())supported|=Match.LARGE;

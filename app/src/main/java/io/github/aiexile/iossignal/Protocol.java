@@ -121,12 +121,14 @@ final class Protocol {
         static boolean matches(String moved,String slot){
             return moved!=null&&slot!=null&&(slot.equals(moved)||slot.equals(alias(moved)));
         }
-        static int exclude(java.util.Set<String> ignored,String moved){
-            if(moved==null)return 0;
+        static int exclude(java.util.Collection<String> ignored,String moved){
+            if(ignored==null||moved==null)return 0;
             String other=alias(moved);
-            return (ignored.add(moved)?1:0)|(other!=null&&ignored.add(other)?2:0);
+            boolean first=!ignored.contains(moved)&&ignored.add(moved);
+            boolean second=other!=null&&!ignored.contains(other)&&ignored.add(other);
+            return (first?1:0)|(second?2:0);
         }
-        static void restore(java.util.Set<String> ignored,String moved,int added){
+        static void restore(java.util.Collection<String> ignored,String moved,int added){
             if((added&1)!=0)ignored.remove(moved);
             if((added&2)!=0)ignored.remove(alias(moved));
         }

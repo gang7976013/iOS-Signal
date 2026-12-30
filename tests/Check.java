@@ -206,6 +206,16 @@ public class Check {
                     ||Protocol.ClockSlot.locationVisible(null,request)!=Boolean.TRUE.equals(request))
                 throw new AssertionError("location slot vs stale controller request "+request);
         }
+        // ColorOS 16: preserve list order and pre-existing duplicates across nested layouts.
+        var before=List.of("wifi","mute","alarm","mute");
+        var listSlots=new ArrayList<>(before);
+        int outer=Protocol.ClockSlot.exclude(listSlots,"volume");
+        int inner=Protocol.ClockSlot.exclude(listSlots,"mute");
+        if(outer!=1||inner!=0||listSlots.size()!=5||Protocol.ClockSlot.exclude(null,"zen")!=0)
+            throw new AssertionError("list-backed ignored slots");
+        Protocol.ClockSlot.restore(listSlots,"mute",inner);
+        Protocol.ClockSlot.restore(listSlots,"volume",outer);
+        if(!listSlots.equals(before))throw new AssertionError("list restore");
         for(String moved:new String[]{null,"location","volume","mute","zen"}){
             for(int mask=0;mask<16;mask++){
                 Set<String> ignored=new HashSet<>(Set.of("wifi"));

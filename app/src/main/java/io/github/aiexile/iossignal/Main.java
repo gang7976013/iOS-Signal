@@ -141,6 +141,7 @@ public final class Main extends XposedModule {
             if(!protection.isEmpty())lines.append("运行保护\n").append(protection).append('\n');
             String styleStatus=!styleEnabled?"已关闭内置图标":style==null?"内置图标未加载":style.summary();
             lines.append("内置图标  ").append(style==null?styleStatus:style.report()).append('\n');
+            if(colorOs16)lines.append("独立卡槽合并（最近尝试）  ").append(sims.lastAttempt).append('\n');
             lines.append("接口匹配  ").append(Integer.bitCount(mask)).append("/").append(Match.COUNT).append('\n');
             String[] labels={"隐藏小字","大号制式","隐藏箭头","VPN 合并","电池布局"};
             for(int n=0;n<labels.length;n++)lines.append(labels[n]).append((mask&(1<<n))!=0?"  匹配\n":"  跳过\n");
@@ -1468,7 +1469,7 @@ public final class Main extends XposedModule {
             install("内置图标入口",cl,loader->{
                 styleEnabled=prefs.getBoolean("style",true);
                 if(styleEnabled){
-                    StatusStyle candidate=new StatusStyle(this);
+                    StatusStyle candidate=new StatusStyle(this,sims);
                     if(context!=null)candidate.prepare(context);
                     else candidate.start();
                     style=candidate;

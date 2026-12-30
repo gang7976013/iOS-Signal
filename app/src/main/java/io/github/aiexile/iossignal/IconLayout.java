@@ -288,7 +288,8 @@ final class IconLayout {
                     View child=container.getChildAt(i);
                     if(wifi.isInstance(child)&&shown(child)){wlan=child;wifiIndex=i;}
                     if(child instanceof ViewGroup group&&(mobile.isInstance(child)||
-                        stacked!=null&&stacked.isInstance(child)&&"stacked_mobile".equals(slot.invoke(child)))&&shown(child)){
+                        stacked!=null&&stacked.isInstance(child)&&"stacked_mobile".equals(slot.invoke(child)))
+                        &&(shown(child)||stackSims&&pair.pairedSlot(child))){
                         if(firstSignal<0)firstSignal=i;
                         lastSignal=i;
                         count++;

@@ -148,10 +148,17 @@ final class ReturnEvents {
         }catch(Exception|LinkageError e){ModuleLog.error("返回窗口启动识别",e);}
         try{
             Class<?> recents=Match.owner(loader,"com.android.wm.shell.recents.RecentsTransitionHandler");
-            Method start=Match.instance(recents,true,"startRecentsTransition",IBinder.class,
-                PendingIntent.class,Intent.class,Bundle.class,Match.owner(loader,"android.window.WindowContainerTransaction"),
-                Match.owner(loader,"android.app.IApplicationThread"),
-                Match.owner(loader,"com.android.wm.shell.recents.IRecentsAnimationRunner"));
+            Class<?> thread=Match.owner(loader,"android.app.IApplicationThread");
+            Class<?> runner=Match.owner(loader,"com.android.wm.shell.recents.IRecentsAnimationRunner");
+            Method start;
+            try{
+                start=Match.instance(recents,true,"startRecentsTransition",IBinder.class,
+                    PendingIntent.class,Intent.class,Bundle.class,
+                    Match.owner(loader,"android.window.WindowContainerTransaction"),thread,runner);
+            }catch(NoSuchMethodException|ClassNotFoundException legacy){
+                start=Match.instance(recents,true,"startRecentsTransition",IBinder.class,
+                    PendingIntent.class,Intent.class,Bundle.class,thread,runner);
+            }
             module.hook(start).intercept(chain->{
                 if(tasks.active())tasks.recents(SystemClock.uptimeMillis());
                 return chain.proceed();
